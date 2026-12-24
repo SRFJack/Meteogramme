@@ -86,7 +86,8 @@
         <br>
         <label><input type="radio" name="model" value="EURO1k" checked> EURO1k</label>
         <label><input type="radio" name="model" value="ICOND2"> ICOND2</label>
-        <label><input type="radio" name="model" value="ICONCH2"> ICONCH2</label>
+        <label><input type="radio" name="model" value="ICONCH2"> ICON-CH2</label>
+        <label><input type="radio" name="model" value="ICONCH1"> ICON-CH1</label>
     </div>
     <select id="time-select"></select>
     <br>
@@ -184,7 +185,9 @@ const cityList = [
     [46.32, 8.60, "Cevio", "CEV"],
     [47.60, 9.30, "Güttingen", "GUT"],
     [46.90, 8.25, "Sarnen", "SAR"],
-    [46.52, 6.66, "Lausanne", "LSN"]
+    [46.52, 6.66, "Lausanne", "LSN"],
+    [46.76, 9.55, "Parpan", "PAR"],
+    [46.63, 8.58, "Andermatt", "ANM"]
 ];
 
 const globalCities = ["Zürich","Genève","Lugano"];
@@ -236,7 +239,7 @@ function fillTimes() {
     const now = new Date();
     now.setUTCMinutes(0,0,0);
 
-    const offset = ["EURO1k","ICOND2","ICONCH2"].includes(model) ? 3 : 5;
+    const offset = ["EURO1k","ICOND2","ICONCH2","ICONCH1"].includes(model) ? 3 : 5;
     now.setUTCHours(Math.floor((now.getUTCHours() - offset) / 6) * 6);
 
     for (let i=0;i<5;i++){
