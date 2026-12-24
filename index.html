@@ -74,7 +74,8 @@
     <select id="time-select"></select>
     <br>
     <button id="new-tab-button" class="toggle-btn">Neuer Tab: AUS</button>
-    <button id="gallery-button" class="toggle-btn">Galerie: AUS</button>
+    <!-- Galerie vorläufig ausgeblendet -->
+    <button id="gallery-button" class="toggle-btn" style="display:none;">Galerie: AUS</button>
 </div>
 
 <div id="map"></div>
@@ -178,6 +179,7 @@ const cityList = [
 ];
 
 const favoriteCities = ["ZRH","BSL","BRN","GVE","SIO","LUG","SAM","SGA"];
+const globalCities = ["ZRH","GVE","LUG"];   /* Globalmodelle gibt es nur für diese Orte */
 
 /*
  * Laufintervall (Stunden) und Wartezeit bis zur Verfügbarkeit (Minuten nach Laufzeit, pro Laufstunde UTC).
@@ -215,10 +217,10 @@ function imageUrl(model, run, sym) {
 
 const timeSelect = document.getElementById('time-select');
 
-/* Nur die Favoritenorte zeigen? (Globalmodelle immer, Lokalmodelle wenn der Lauf noch nicht komplett ist) */
+/* Lokalmodelle: nur Favoritenorte zeigen, wenn der gewählte Lauf noch nicht komplett ist */
 function onlyFavorites() {
     const opt = timeSelect.selectedOptions[0];
-    return !MODELS[currentModel()].local || (opt && opt.dataset.favOnly === "1");
+    return opt && opt.dataset.favOnly === "1";
 }
 
 let markers = [];
@@ -227,10 +229,12 @@ function updateMarkers() {
     markers.forEach(m => map.removeLayer(m));
     markers = [];
 
+    const isGlobal = !MODELS[currentModel()].local;
     const favOnly = onlyFavorites();
 
     cityList.forEach(([lat, lon, city, sym]) => {
-        if (favOnly && !favoriteCities.includes(sym)) return;
+        if (isGlobal && !globalCities.includes(sym)) return;
+        if (!isGlobal && favOnly && !favoriteCities.includes(sym)) return;
 
         const marker = L.marker([lat, lon]).addTo(map)
             .bindTooltip(city)
