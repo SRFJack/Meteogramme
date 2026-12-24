@@ -28,52 +28,34 @@
         }
         .toggle-btn.active { background-color: #2196F3; }
 
-        .gallery-item {
-            position: relative;
+        #gallery-section { margin-top: 15px; max-width: 900px; font-size: 14px; }
+        #gallery-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+        .gallery-chip {
+            background: #282A36;
+            color: #DCDCDC;
             border: 1px solid #666;
-            border-radius: 6px;
-            overflow: hidden;
-            background: #111;
+            border-radius: 12px;
+            padding: 3px 4px 3px 10px;
+            font-size: 13px;
         }
-
-        .gallery-item img {
-            width: 100%;
-            display: block;
-        }
-
-        .gallery-close {
-            position: absolute;
-            top: 4px;
-            right: 6px;
-            background: rgba(0,0,0,0.6);
-            color: white;
-            padding: 2px 5px;
-            font-size: 20px;
-            border-radius: 3px;
+        .gallery-chip button {
+            background: none;
+            border: none;
+            color: #ADD8E6;
             cursor: pointer;
+            font-size: 13px;
         }
-
-        .gallery-item {
-            position: relative;
-            border: 1px solid #666;
-            border-radius: 6px;
-            overflow: hidden;
+        .gallery-help { line-height: 1.5; }
+        .gallery-help a#bookmarklet {
+            display: inline-block;
+            padding: 3px 10px;
+            background: #2196F3;
+            color: white;
+            border-radius: 5px;
+            text-decoration: none;
+            cursor: grab;
         }
-        .gallery-item img {
-            width: 100%;
-            display: block;
-        }
-
-        #gallery {
-            display: grid;
-            gap: 8px;
-            align-items: start;
-        }
-
-        #gallery-clear {
-            font-size: 1.2em;
-            padding: 8px 14px;
-        }
+        .hint { color: #8FA8BF; font-size: 13px; }
     </style>
 </head>
 <body>
@@ -85,34 +67,40 @@
         <label><input type="radio" name="model" value="AIFS"> AIFS</label>
         <br>
         <label><input type="radio" name="model" value="EURO1k" checked> EURO1k</label>
-        <label><input type="radio" name="model" value="ICOND2"> ICOND2</label>
+        <label><input type="radio" name="model" value="ICOND2"> ICON-D2</label>
         <label><input type="radio" name="model" value="ICONCH2"> ICON-CH2</label>
         <label><input type="radio" name="model" value="ICONCH1"> ICON-CH1</label>
     </div>
     <select id="time-select"></select>
     <br>
     <button id="new-tab-button" class="toggle-btn">Neuer Tab: AUS</button>
+    <!-- Galerie vorläufig ausgeblendet -->
+    <button id="gallery-button" class="toggle-btn" style="display:none;">Galerie: AUS</button>
 </div>
 
 <div id="map"></div>
 
-<div id="gallery-section" style="display:none; margin-top:15px;">
-
-    <!-- Spaltenzahl -->
-    <label for="gallery-cols" style="margin-right:6px;">Spalten:</label>
-    <select id="gallery-cols" style="width:50px;">
-        <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
-    </select>
-    
-    <!-- Alle löschen -->
+<div id="gallery-section" style="display:none;">
+    <div class="hint">Galerie-Modus: Klicke auf Orte, um Meteogramme zu sammeln.</div>
+    <div id="gallery-list"></div>
+    <button id="gallery-open" class="toggle-btn">Galerie öffnen</button>
     <button id="gallery-clear" class="toggle-btn">Alle löschen</button>
 
-    <!-- Bildzoom -->
-    <label for="gallery-size" style="margin-left:20px; margin-right:6px;">Zoom:</label>
-    <input id="gallery-size" type="range" min="50" max="220" value="100" style="width:200px;">
-
-
-    <div id="gallery" style="margin-top:10px; display:grid; gap:6px;"></div>
+    <details class="gallery-help" style="margin-top:10px;">
+        <summary>Wie funktioniert die Galerie?</summary>
+        <p>
+            Die Meteogramme sind durch den metweb-Login geschützt und können deshalb nicht direkt auf dieser Seite
+            angezeigt werden. Die Galerie wird darum in einem Tab von met.metweb.ch aufgebaut:
+        </p>
+        <ol>
+            <li><b>Einmalig:</b> Ziehe diesen Knopf in deine Lesezeichenleiste:
+                <a id="bookmarklet" href="#" title="In die Lesezeichenleiste ziehen">Meteogramm-Galerie</a></li>
+            <li>Galerie einschalten und Orte auf der Karte anklicken (Modell und Zeit sind frei wählbar).</li>
+            <li>„Galerie öffnen“ klicken: Ein Meteogramm öffnet sich in einem neuen Tab (falls nötig einloggen).</li>
+            <li>In diesem Tab das Lesezeichen „Meteogramm-Galerie“ anklicken.</li>
+        </ol>
+        <p>Weitere Orte hinzufügen: hier anklicken und erneut „Galerie öffnen“ – der Galerie-Tab wird aktualisiert.</p>
+    </details>
 </div>
 
 <script>
@@ -190,7 +178,50 @@ const cityList = [
     [46.63, 8.58, "Andermatt", "ANM"]
 ];
 
-const globalCities = ["Zürich","Genève","Lugano"];
+const favoriteCities = ["ZRH","BSL","BRN","GVE","SIO","LUG","SAM","SGA"];
+const globalCities = ["ZRH","GVE","LUG"];   /* Globalmodelle gibt es nur für diese Orte */
+
+/*
+ * Laufintervall (Stunden) und Wartezeit bis zur Verfügbarkeit (Minuten nach Laufzeit, pro Laufstunde UTC).
+ * fav: Favoritenorte fertig, all: alle Orte fertig (letzter Ort: ALT).
+ * Ermittelt aus den Dateizeiten auf dem Server, auf die vorhergehende Viertelstunde abgerundet.
+ */
+const MODELS = {
+    ECMWF:   { step: 6, local: false, fav: { 0: 435, 6: 375, 12: 435, 18: 375 } },
+    GFS:     { step: 6, local: false, fav: { 0: 315, 6: 300, 12: 315, 18: 345 } },
+    AIFS:    { step: 6, local: false, fav: { 0: 360, 6: 360, 12: 375, 18: 345 } },
+    EURO1k:  { step: 6, local: true,
+               fav: { 0: 180, 6: 195, 12: 210, 18: 210 },
+               all: { 0: 180, 6: 195, 12: 210, 18: 210 } },
+    ICOND2:  { step: 3, local: true,
+               fav: { 0: 105, 3: 105, 6: 105, 9: 105, 12: 105, 15: 105, 18: 90, 21: 105 },
+               all: { 0: 105, 3: 105, 6: 105, 9: 105, 12: 105, 15: 105, 18: 90, 21: 105 } },
+    ICONCH1: { step: 3, local: true,
+               fav: { 0: 150, 3: 150, 6: 120, 9: 120, 12: 135, 15: 120, 18: 150, 21: 150 },
+               all: { 0: 150, 3: 150, 6: 120, 9: 120, 12: 135, 15: 120, 18: 150, 21: 150 } },
+    ICONCH2: { step: 6, local: true,
+               fav: { 0: 255, 6: 240, 12: 255, 18: 255 },
+               all: { 0: 255, 6: 240, 12: 270, 18: 255 } }
+};
+
+const modelNames = { ICOND2: "ICON-D2", ICONCH1: "ICON-CH1", ICONCH2: "ICON-CH2" };
+
+function currentModel() {
+    return document.querySelector('input[name="model"]:checked').value;
+}
+
+function imageUrl(model, run, sym) {
+    return `https://met.metweb.ch/modelviewer/plots/${model}/meteograms/` +
+           `${run}_${model}_CH_Meteogramm_${sym}.png`;
+}
+
+const timeSelect = document.getElementById('time-select');
+
+/* Lokalmodelle: nur Favoritenorte zeigen, wenn der gewählte Lauf noch nicht komplett ist */
+function onlyFavorites() {
+    const opt = timeSelect.selectedOptions[0];
+    return opt && opt.dataset.favOnly === "1";
+}
 
 let markers = [];
 
@@ -198,28 +229,25 @@ function updateMarkers() {
     markers.forEach(m => map.removeLayer(m));
     markers = [];
 
-    const currentModel = document.querySelector('input[name="model"]:checked').value;
+    const isGlobal = !MODELS[currentModel()].local;
+    const favOnly = onlyFavorites();
 
     cityList.forEach(([lat, lon, city, sym]) => {
-        const isGlobal = ["ECMWF","AIFS","GFS"].includes(currentModel);
-        if (isGlobal && !globalCities.includes(city)) return;
+        if (isGlobal && !globalCities.includes(sym)) return;
+        if (!isGlobal && favOnly && !favoriteCities.includes(sym)) return;
 
         const marker = L.marker([lat, lon]).addTo(map)
             .bindTooltip(city)
             .on('click', function() {
-                const selectedModel = document.querySelector('input[name="model"]:checked').value;
-                const timeValue = document.getElementById('time-select').value;
-
-                const link =
-                    `https://met.metweb.ch/modelviewer/plots/${selectedModel}/meteograms/` +
-                    `${timeValue}_${selectedModel}_CH_Meteogramm_${sym}.png`;
+                const model = currentModel();
+                const run = timeSelect.value;
 
                 if (galleryActive) {
-                    addImageToGallery(link);
+                    addToGallery(model, run, sym, city);
                 } else if (openInNewTab) {
-                    window.open(link, '_blank');
+                    window.open(imageUrl(model, run, sym), '_blank');
                 } else {
-                    window.location.href = link;
+                    window.location.href = imageUrl(model, run, sym);
                 }
             });
 
@@ -227,38 +255,70 @@ function updateMarkers() {
     });
 }
 
-document.querySelectorAll('input[name="model"]').forEach(r => r.addEventListener('change', fillTimes));
-document.querySelectorAll('input[name="model"]').forEach(r => r.addEventListener('change', updateMarkers));
+function runCode(d) {
+    return d.toISOString().replace(/[-:T]/g, "").slice(0, 12);
+}
 
-const timeSelect = document.getElementById('time-select');
+function isReady(run, table, now) {
+    return now >= run.getTime() + table[run.getUTCHours()] * 60000;
+}
 
-function fillTimes() {
+/* Füllt die Zeitauswahl; keepCode = bisher gewählte Zeit, die beim Modellwechsel erhalten bleiben soll */
+function fillTimes(keepCode) {
     timeSelect.innerHTML = "";
 
-    const model = document.querySelector('input[name="model"]:checked').value;
-    const now = new Date();
-    now.setUTCMinutes(0,0,0);
+    const m = MODELS[currentModel()];
+    const now = Date.now();
+    const stepMs = m.step * 3600000;
 
-    const offset = ["EURO1k","ICOND2","ICONCH2","ICONCH1"].includes(model) ? 3 : 5;
-    now.setUTCHours(Math.floor((now.getUTCHours() - offset) / 6) * 6);
+    let run = new Date(now);
+    run.setUTCMinutes(0, 0, 0);
+    run.setUTCHours(Math.floor(run.getUTCHours() / m.step) * m.step);
 
-    for (let i=0;i<5;i++){
-        const code = now.toISOString().replace(/[-:T]/g,"").slice(0,12);
-        const label = `${now.getUTCDate()}. ${now.toLocaleString('de-DE',{month:'long'})} ${now.getUTCFullYear()} - ${String(now.getUTCHours()).padStart(2,'0')} UTC`;
+    /* neuester Lauf, bei dem mindestens die Favoritenorte fertig sind */
+    while (!isReady(run, m.fav, now)) run = new Date(run.getTime() - stepMs);
+
+    const count = m.step === 3 ? 10 : 6;
+    let defaultIndex = -1;
+
+    for (let i = 0; i < count; i++) {
+        const complete = !m.local || isReady(run, m.all, now);
+        const label = `${run.getUTCDate()}. ${run.toLocaleString('de-DE', { month: 'long', timeZone: 'UTC' })} ` +
+                      `${run.getUTCFullYear()} - ${String(run.getUTCHours()).padStart(2, '0')} UTC` +
+                      (complete ? "" : " (nur Favoriten)");
 
         const o = document.createElement('option');
-        o.value = code;
+        o.value = runCode(run);
         o.textContent = label;
+        if (!complete) o.dataset.favOnly = "1";
         timeSelect.appendChild(o);
 
-        now.setUTCHours(now.getUTCHours() - 6);
+        if (complete && defaultIndex < 0) defaultIndex = i;
+        run = new Date(run.getTime() - stepMs);
     }
+
+    /* gewählte Zeit beibehalten (oder den nächstälteren Lauf dieses Modells nehmen) */
+    const opts = [...timeSelect.options];
+    let index = defaultIndex;
+    if (keepCode) {
+        const match = opts.findIndex(o => o.value <= keepCode);
+        if (match >= 0) index = match;
+    }
+    timeSelect.selectedIndex = Math.max(index, 0);
 }
+
+document.querySelectorAll('input[name="model"]').forEach(r => r.addEventListener('change', () => {
+    fillTimes(timeSelect.value);
+    updateMarkers();
+}));
+timeSelect.addEventListener('change', updateMarkers);
+
+let openInNewTab = false;
+let galleryActive = false;
 
 fillTimes();
 updateMarkers();
 
-let openInNewTab = false;
 const btn = document.getElementById('new-tab-button');
 btn.addEventListener('click', () => {
     openInNewTab = !openInNewTab;
@@ -266,83 +326,191 @@ btn.addEventListener('click', () => {
     btn.textContent = openInNewTab ? 'Neuer Tab: AN' : 'Neuer Tab: AUS';
 });
 
+/* ---------- Galerie ---------- */
+
 const galleryBtn = document.getElementById("gallery-button");
 const gallerySection = document.getElementById("gallery-section");
-const galleryDiv = document.getElementById("gallery");
-const galleryCols = document.getElementById("gallery-cols");
-const gallerySize = document.getElementById("gallery-size");
+const galleryList = document.getElementById("gallery-list");
 
-let galleryActive = false;
+let galleryItems = [];   /* [model, run, sym, city] */
+let galleryBase = null;  /* feste Bild-URL des Galerie-Tabs, damit dieser nur aktualisiert statt neu geladen wird */
+
+try {
+    const saved = JSON.parse(localStorage.getItem("meteogramGallery") || "{}");
+    galleryItems = Array.isArray(saved.items) ? saved.items : [];
+    galleryBase = saved.base || null;
+} catch (e) { /* ohne Speicher weiterarbeiten */ }
+
+function saveGallery() {
+    try {
+        localStorage.setItem("meteogramGallery", JSON.stringify({ items: galleryItems, base: galleryBase }));
+    } catch (e) { /* ignorieren */ }
+}
+
+function runLabel(run) {
+    return `${Number(run.slice(6, 8))}.${Number(run.slice(4, 6))}. ${run.slice(8, 10)} UTC`;
+}
+
+function renderGalleryList() {
+    galleryList.innerHTML = "";
+    if (!galleryItems.length) {
+        galleryList.innerHTML = '<span class="hint">Noch keine Meteogramme ausgewählt.</span>';
+        return;
+    }
+    galleryItems.forEach((item, i) => {
+        const [model, run, , city] = item;
+        const chip = document.createElement("span");
+        chip.className = "gallery-chip";
+        chip.textContent = `${city} · ${modelNames[model] || model} · ${runLabel(run)}`;
+
+        const x = document.createElement("button");
+        x.textContent = "✕";
+        x.title = "Entfernen";
+        x.onclick = () => {
+            galleryItems.splice(i, 1);
+            saveGallery();
+            renderGalleryList();
+        };
+        chip.appendChild(x);
+        galleryList.appendChild(chip);
+    });
+}
+
+function addToGallery(model, run, sym, city) {
+    if (galleryItems.some(it => it[0] === model && it[1] === run && it[2] === sym)) return;
+    galleryItems.push([model, run, sym, city]);
+    saveGallery();
+    renderGalleryList();
+}
 
 galleryBtn.addEventListener("click", () => {
     galleryActive = !galleryActive;
     galleryBtn.classList.toggle("active");
     galleryBtn.textContent = galleryActive ? "Galerie: AN" : "Galerie: AUS";
-
     gallerySection.style.display = galleryActive ? "block" : "none";
-
-    if (galleryActive) applyGalleryLayout();
 });
 
-galleryCols.addEventListener("change", applyGalleryLayout);
-gallerySize.addEventListener("input", applyGalleryLayout);
+document.getElementById("gallery-clear").addEventListener("click", () => {
+    galleryItems = [];
+    galleryBase = null;
+    saveGallery();
+    renderGalleryList();
+});
 
-function addImageToGallery(url) {
-    const item = document.createElement("div");
-    item.className = "gallery-item";
+document.getElementById("gallery-open").addEventListener("click", () => {
+    if (!galleryItems.length) {
+        alert("Bitte zuerst Orte auf der Karte anklicken.");
+        return;
+    }
+    if (!galleryBase) {
+        const [model, run, sym] = galleryItems[0];
+        galleryBase = imageUrl(model, run, sym);
+        saveGallery();
+    }
+    window.open(galleryBase + "#mg=" + encodeURIComponent(JSON.stringify(galleryItems)), "metgallery");
+});
 
-    const close = document.createElement("div");
-    close.className = "gallery-close";
-    close.textContent = "X";
-    close.onclick = (e) => {
-        e.stopPropagation();
-        item.remove();
-    };
+/*
+ * Lesezeichen (Bookmarklet): läuft im Tab von met.metweb.ch und baut dort die Galerie auf.
+ * Dort werden die Bilder mit dem Login-Cookie geladen. Die Funktion muss in sich geschlossen sein
+ * und darf keine //-Kommentare enthalten (wird zu einer einzeiligen javascript:-URL).
+ */
+function meteogrammGalerie() {
+    if (!/[#&]mg=/.test(location.hash)) {
+        alert("Keine Galerie-Daten gefunden. Bitte die Galerie über die Meteogramme-Seite mit \"Galerie öffnen\" starten.");
+        return;
+    }
+    if (window.__mgRender) { window.__mgRender(); return; }
 
-    const img = document.createElement("img");
-    img.src = url;
+    var names = { ICOND2: "ICON-D2", ICONCH1: "ICON-CH1", ICONCH2: "ICON-CH2" };
+    var cols = 3, zoom = 100, items = [];
 
-    img.addEventListener("click", () => {
-        if (openInNewTab) {
-            window.open(url, "_blank");
-        } else {
-            window.location.href = url;
-        }
-    });
+    document.documentElement.innerHTML =
+        '<head><meta charset="utf-8"><title>Meteogramm-Galerie</title><style>' +
+        'body{background:#2C3E50;color:#ADD8E6;font-family:Verdana;margin:12px;font-size:14px}' +
+        'select,input{vertical-align:middle}select{background:#282A36;color:#DCDCDC;border:0;font-size:14px}' +
+        'button{padding:5px 10px;background:#2196F3;color:#fff;border:none;border-radius:5px;cursor:pointer;margin-left:15px}' +
+        '#g{display:grid;gap:8px;margin-top:12px;align-items:start}' +
+        '.it{position:relative;border:1px solid #666;border-radius:6px;overflow:hidden;background:#111}' +
+        '.it img{width:100%;display:block;cursor:zoom-in}' +
+        '.cap{padding:3px 30px 3px 6px;font-size:12px;background:#282A36;color:#DCDCDC}' +
+        '.x{position:absolute;top:1px;right:4px;color:#fff;cursor:pointer;font-size:16px}' +
+        '.na{padding:20px;color:#E99}' +
+        '</style></head><body>' +
+        'Spalten: <select id="c"><option>1</option><option>2</option><option selected>3</option>' +
+        '<option>4</option><option>5</option><option>6</option></select>' +
+        ' &nbsp; Zoom: <input id="z" type="range" min="50" max="220" value="100" style="width:200px">' +
+        '<button id="clr">Alle löschen</button><div id="g"></div></body>';
 
-    item.appendChild(close);
-    item.appendChild(img);
-    galleryDiv.appendChild(item);
+    var g = document.getElementById("g");
 
-    applyGalleryLayout();
+    function readHash() {
+        var m = location.hash.match(/[#&]mg=([^&]*)/);
+        try { items = m ? JSON.parse(decodeURIComponent(m[1])) : []; } catch (e) { items = []; }
+    }
+    function writeHash() {
+        history.replaceState(null, "", "#mg=" + encodeURIComponent(JSON.stringify(items)));
+    }
+    function layout() {
+        var w = Math.floor((window.innerWidth - 30 - (cols - 1) * 8) / cols * zoom / 100);
+        g.style.gridTemplateColumns = "repeat(" + cols + "," + w + "px)";
+    }
+    function label(it) {
+        var r = it[1];
+        return it[3] + " · " + (names[it[0]] || it[0]) + " · " + Number(r.slice(6, 8)) + "." +
+               Number(r.slice(4, 6)) + ". " + r.slice(8, 10) + " UTC";
+    }
+    function render() {
+        readHash();
+        g.innerHTML = "";
+        items.forEach(function (it, i) {
+            var url = "/modelviewer/plots/" + it[0] + "/meteograms/" + it[1] + "_" + it[0] +
+                      "_CH_Meteogramm_" + it[2] + ".png";
+            var d = document.createElement("div");
+            d.className = "it";
+            var cap = document.createElement("div");
+            cap.className = "cap";
+            cap.textContent = label(it);
+            var x = document.createElement("span");
+            x.className = "x";
+            x.textContent = "✕";
+            x.title = "Entfernen";
+            x.onclick = function () { items.splice(i, 1); writeHash(); render(); };
+            var img = document.createElement("img");
+            img.src = url;
+            img.onclick = function () { window.open(url, "_blank"); };
+            img.onerror = function () {
+                var na = document.createElement("div");
+                na.className = "na";
+                na.textContent = "Nicht verfügbar";
+                img.replaceWith(na);
+            };
+            d.appendChild(cap);
+            d.appendChild(x);
+            d.appendChild(img);
+            g.appendChild(d);
+        });
+        document.title = "Meteogramm-Galerie (" + items.length + ")";
+        layout();
+    }
+
+    document.getElementById("c").onchange = function () { cols = Number(this.value); layout(); };
+    document.getElementById("z").oninput = function () { zoom = Number(this.value); layout(); };
+    document.getElementById("clr").onclick = function () { items = []; writeHash(); render(); };
+    window.addEventListener("hashchange", render);
+    window.addEventListener("resize", layout);
+    window.__mgRender = render;
+    render();
 }
 
-function applyGalleryLayout() {
+document.getElementById("bookmarklet").href =
+    "javascript:" + encodeURIComponent("(" + meteogrammGalerie.toString().replace(/\s*[\r\n]+\s*/g, " ") + ")()");
+document.getElementById("bookmarklet").addEventListener("click", e => {
+    e.preventDefault();
+    alert("Bitte den Knopf in die Lesezeichenleiste ziehen und dann im Galerie-Tab von met.metweb.ch anklicken.");
+});
 
-    const cols = Number(galleryCols.value);
-    const scale = Number(gallerySize.value) / 100;
-
-    const baseWidth = 900;
-
-    const itemWidth = Math.round((baseWidth / cols) * scale);
-
-    galleryDiv.style.gridTemplateColumns =
-        `repeat(${cols}, ${itemWidth}px)`;
-
-    document.querySelectorAll(".gallery-item").forEach(item => {
-        item.style.width = itemWidth + "px";
-    });
-
-    document.querySelectorAll(".gallery-item img").forEach(img => {
-        img.style.width = itemWidth + "px";
-    });
-
-    // Alle Bilder löschen
-    const galleryClear = document.getElementById("gallery-clear");
-    galleryClear.addEventListener("click", () => {
-        galleryDiv.innerHTML = "";
-    });
-}
+renderGalleryList();
 
 </script>
 </body>
