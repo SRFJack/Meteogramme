@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#FFFFFF"/>
+  <!-- Bewölkung -->
+  <rect x="32" y="32" width="448" height="80" fill="#87CEEB"/>
+  <path fill="#000000" d="M32 112V84h48V60h48v24h40v28ZM232 112V88h40V40h72v44h32v28ZM408 112V92h32V36h40v76Z"/>
+  <!-- Feuchte -->
+  <rect x="32" y="128" width="448" height="256" fill="#F1F3F1"/>
+  <path fill="#A9BFAC" d="M32 384V268c40-30 90-6 130 6s62-8 68-60 24-86 62-82 40 70 48 118 62 34 94 20 34-10 46-2v116Z"/>
+  <path fill="#338033" d="M32 330c30-34 84-26 100 4s-20 50-100 44ZM244 128h52c22 56 40 130 14 196s-72 40-74-4 14-60 14-100-2-62-6-92ZM372 316c28-24 78-22 96 0s-8 46-48 44-66-24-48-44Z"/>
+  <!-- Isothermen -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M40 176C130 140 190 178 250 170S380 140 472 168" stroke="#000000" stroke-width="12"/>
+    <path d="M40 232C120 200 190 206 232 232S300 296 350 262 420 222 472 236" stroke="#007BFF" stroke-width="22"/>
+    <!-- Schneefallgrenze -->
+    <path d="M44 286C110 272 170 276 222 290S290 340 350 340 420 328 468 338" stroke="#22B8E8" stroke-width="30"/>
+    <path d="M44 286C110 272 170 276 222 290S290 340 350 340 420 328 468 338" stroke="#FFFFFF" stroke-width="16" stroke-dasharray="0 34"/>
+  </g>
+  <!-- Niederschlag -->
+  <path fill="#8080FF" d="M196 480v-40h32v-32h32v18h32v26h32v-40h32v68Z"/>
+  <!-- Rahmen -->
+  <g fill="none" stroke="#000000" stroke-width="10">
+    <rect x="32" y="32" width="448" height="448"/>
+    <path d="M32 120h448M32 388h448"/>
+  </g>
+</svg>
