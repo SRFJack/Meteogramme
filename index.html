@@ -18,13 +18,17 @@
 
         .control-box { margin: 5px 0; padding: 4px; font-size: 15px; }
         .radio-group { line-height: 1.6; }
-        .radio-group label { display: inline-block; margin-right: 15px; font-size: 14px; }
+        .radio-group label { display: inline-block; margin-right: 15px; font-size: 16px; }
         .radio-group .group + .group { margin-top: 10px; }
 
         select { background: #282A36; color: #DCDCDC; border: 1px solid transparent; font-size: 15px; }
-        select.older { border-color: #f28e1c; }
+        select.older { border-color: #f28e1c; box-shadow: 0 0 0 1px #f28e1c; }   /* auch auf Grün gut sichtbar */
+        /* grün: ein neuerer Lauf ist schon teilweise verfügbar */
+        #time-select.newer { background: #2E7D32; color: #fff; }
+        #time-select.newer option { background: #282A36; color: #DCDCDC; }
+        #time-select.newer option[data-fav-only] { background: #2E7D32; color: #fff; }
         .run-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-        #time-select { min-width: 0; }
+        #time-select { min-width: 0; font-size: 17px; }
         #latest { color: inherit; font-family: inherit; white-space: nowrap; }
 
         .checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -85,7 +89,7 @@
             #latest { padding: 7px; }
         }
         @media (max-width: 700px), (max-height: 500px) {
-            .radio-group label { margin-right: 3px; padding: 2px 0; font-size: 13px; }
+            .radio-group label { margin-right: 3px; padding: 2px 0; font-size: 15px; }
             .legend { margin-bottom: 22px !important; font-size: 10px; }
             .legend span { display: inline-block; margin-right: 6px; }
             .legend b { display: none; }
@@ -101,6 +105,7 @@
         }
         /* schmales Handy: die drei Galerie-Knöpfe und die zwei Häkchen je auf eine Zeile */
         @media (max-width: 420px) {
+            #time-select { font-size: 16px; }   /* damit «UTC» neben «neuester Lauf» Platz hat */
             #gallery-open, #gallery-section .check { padding: 0 8px; font-size: 14px; }
             .gallery-buttons { gap: 4px; }
             #gallery-close, #gallery-clear { min-width: 92px; padding: 0 5px; font-size: 12px; }
@@ -115,13 +120,16 @@
         <h3>Meteogramm öffnen</h3>
         <p>Modell und Lauf wählen, dann den Ort auf der Karte anklicken (Login auf
             <a class="link" href="https://met.metweb.ch/" target="_blank" rel="noopener">met.metweb.ch</a> nötig).</p>
+        <p><b>Grünes Zeitfeld:</b> Ein neuerer Lauf ist schon teilweise da (zuoberst in der Liste).
+            «(nur Favoriten)»: erst die Favoritenorte. «(im Aufbau)»: GFS reicht noch nicht bis zum Ende.<br>
+            <b>Oranger Rahmen:</b> Ein älterer Lauf ist gewählt. «neuester Lauf» wählt wieder den neuesten vollständigen.</p>
 
         <h3>Ensembles</h3>
         <p>Öffnet die Ensembles auf
             <a class="link" href="https://met.metweb.ch/forecast-charts/" target="_blank" rel="noopener">https://met.metweb.ch/forecast-charts/</a>.</p>
 
         <h3>Galerie</h3>
-        <p>Mehrere Meteogramme nebeneinander ansehen: «Galerie» ankreuzen, Orte auf der Karte anklicken, «Galerie öffnen». Nicht für Ensembles.</p>
+        <p>Mehrere Meteogramme nebeneinander ansehen: «Galerie» ankreuzen, Orte auf der Karte anklicken, «Galerie öffnen». Nicht für Ensembles. Bleibt ein Bild leer, fehlt der Login oder das Meteogramm.</p>
         <p><b>Modellvergleich:</b> Für den Ort kommen alle 3 Global- bzw. alle 4 Lokalmodelle dazu, je mit dem neuesten Lauf bis zur gewählten Zeit.<br>
             <b>Letzte 2–7 Läufe:</b> Anzahl wählen; der gewählte und die vorherigen Läufe kommen dazu.</p>
         <p><b>Einmalig am Computer:</b> Diesen Knopf in die Lesezeichenleiste ziehen:
@@ -230,7 +238,7 @@ function loadCities() {
         .catch(e => {
             const box = document.getElementById("error");
             box.style.display = "block";
-            box.textContent = `Die Ortsliste ${CSV_FILE} konnte nicht geladen werden (${e.message}). Siehe «Hilfe».`;
+            box.textContent = `Die Ortsliste ${CSV_FILE} konnte nicht geladen werden (${e.message}).`;
         });
 }
 
@@ -500,6 +508,7 @@ function fillTimes() {
     /* Standard: neuester vollständiger Lauf dieses Modells */
     const def = Math.max(list.findIndex(r => !r.favOnly), 0);
     defaultRun = list[def].code;
+    timeSelect.classList.toggle("newer", def > 0);
     let manual = manualRun ? list.findIndex(r => r.code <= manualRun) : -1;
     if (manualRun && manual < 0) {
         /* Modellwechsel: ältester angebotener Lauf; sonst ist die Wahl veraltet */
@@ -624,10 +633,12 @@ function addToGallery(model, run, sym, city) {
 }
 
 if (saved.count) runCount.value = saved.count;
-runCount.addEventListener("change", () => {
+/* Menü antippen oder Zahl wählen aktiviert die Läufe; «change» allein
+   kommt nicht, wenn dieselbe Zahl nochmals gewählt wird */
+["click", "change"].forEach(type => runCount.addEventListener(type, () => {
     lastRuns.checked = true;
     saveGallery();
-});
+}));
 
 galleryCheck.addEventListener("change", () => {
     gallerySection.style.display = galleryCheck.checked ? "block" : "none";
