@@ -53,10 +53,6 @@ python3 -m http.server 8000
 
 Unter Windows `py` statt `python3`. Dann `http://localhost:8000` öffnen.
 
-Jack macht:
-C:\Users\ackermju\Desktop\Meteogramme
-py -m http.server 8000
-
 ## Veröffentlichen
 
 Alle Dateien gehören in denselben Ordner eines Webservers, zum Beispiel GitHub Pages. Die Mouse-over-Vorschau ist nur aktiv, wenn die Seite selbst auf `met.metweb.ch` liegt.
