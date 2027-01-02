@@ -29,8 +29,9 @@ Es gibt keinen Build-Schritt. Die Kartenbibliothek [Leaflet](https://leafletjs.c
 
 ## Orte pflegen
 
-`lowest_point_EURO1k.csv` ersetzen, die Seite neu laden. Kein Eingriff in den Code nötig.
+| `lowest_point_<Modell>.csv` | Orte je Lokalmodell (EURO1k, ICONCH1, ICONCH2, ICOND2) mit Koordinaten und Höhe |
 
+Die Datei des Modells ersetzen, die Seite neu laden. Kein Eingriff in den Code nötig.
 ```
 location,code,lat,lon,elev_m
 Bern,BRN,46.94,7.45,531.0
