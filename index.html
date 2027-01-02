@@ -129,7 +129,7 @@
 
         <h3>Galerie</h3>
         <p>Mehrere Meteogramme nebeneinander ansehen: «Galerie» ankreuzen, Orte auf der Karte anklicken, «Galerie öffnen». Nicht für Ensembles. Bleibt ein Bild leer, fehlt der Login oder das Meteogramm.</p>
-        <p><b>Modellvergleich:</b> Für den Ort kommen alle 3 Global- bzw. alle 4 Lokalmodelle dazu, je mit dem neuesten Lauf bis zur gewählten Zeit.<br>
+        <p><b>Modellvergleich:</b> Für den Ort kommen alle 3 Global- bzw. alle 4 Lokalmodelle dazu, je mit dem neuesten Lauf bis zur gewählten Zeit. Zusammen mit «Letzte … Läufe» kommen je Modell so viele Läufe dazu.<br>
             <b>Letzte 2–7 Läufe:</b> Anzahl wählen; der gewählte und die vorherigen Läufe kommen dazu.</p>
         <p><b>Einmalig am Computer:</b> Diesen Knopf in die Lesezeichenleiste ziehen:
             <a id="bookmarklet" href="#">Meteogramm-Galerie</a></p>
@@ -206,8 +206,11 @@
  * Orte der Modelle: aus lowest_point_EURO1k.csv (location,code,lat,lon,elev_m).
  * Zeilen mit # am Anfang werden ausgelassen.
  */
-const CSV_FILE = "lowest_point_EURO1k.csv";
-let cityList = [];   /* [Breite, Länge, Name, Kürzel, Höhe in m] */
+/* Modelle mit eigener Ortsliste lowest_point_<Modell>.csv (tiefster Punkt in diesem Modell).
+   Weitere Modelle (z.B. "GFS") hier ergänzen, sobald ihre Datei vorliegt. */
+const OWN_LIST = ["EURO1k", "ICONCH1", "ICONCH2", "ICOND2"];
+const csvFile = model => `lowest_point_${model}.csv`;
+const cityLists = {};   /* je Modell: [Breite, Länge, Name, Kürzel, Höhe in m] */
 
 /* Schreibweise auf der Karte, falls sie von der CSV abweichen soll */
 const displayNames = {
@@ -231,14 +234,20 @@ function parseCities(text) {
 }
 
 function loadCities() {
-    fetch(CSV_FILE, { cache: "no-cache" })
-        .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
-        .then(text => { cityList = parseCities(text); updateMarkers(); })
-        .catch(e => {
+    Promise.allSettled(OWN_LIST.map(model =>
+        fetch(csvFile(model), { cache: "no-cache" })
+            .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+            .then(text => { cityLists[model] = parseCities(text); })
+    )).then(results => {
+        const failed = results.map((r, i) => r.status === "rejected" && `${csvFile(OWN_LIST[i])} (${r.reason.message})`).filter(Boolean);
+        if (failed.length) {
             const box = document.getElementById("error");
             box.style.display = "block";
-            box.textContent = `Die Ortsliste ${CSV_FILE} konnte nicht geladen werden (${e.message}).`;
-        });
+            box.textContent = `Ortsliste nicht geladen: ${failed.join(", ")}.` +
+                              (cityLists.EURO1k ? " Dort gilt ersatzweise die Liste von EURO1k." : "");
+        }
+        updateMarkers();
+    });
 }
 
 const favoriteCities = ["ZRH","BSL","BRN","GVE","SIO","LUG","SAM","SGA","ALT","LAQ"];
@@ -405,6 +414,18 @@ preview.onerror = () => { preview.style.display = "none"; };
 
 let markers = [];
 
+/* Orte eines Modells. Ohne eigene Liste: Lokalmodelle wie EURO1k,
+   Globalmodelle an denselben Koordinaten wie die Ensembles. */
+function placesFor(model) {
+    if (cityLists[model]) return cityLists[model];
+    const base = cityLists.EURO1k || [];
+    if (MODELS[model].local) return base;
+    return base.filter(c => globalCities.includes(c[3])).map(([, , name, code]) => {
+        const [lat, lon, , , height] = ensembleCities.find(e => e[3] === code.toLowerCase());
+        return [lat, lon, name, code, height];
+    });
+}
+
 function updateMarkers() {
     markers.forEach(m => map.removeLayer(m));
     markers = [];
@@ -422,7 +443,7 @@ function updateMarkers() {
         else defaultView();
     }
 
-    (isEnsemble ? ensembleCities : cityList).forEach(([lat, lon, city, sym, height]) => {
+    (isEnsemble ? ensembleCities : placesFor(model)).forEach(([lat, lon, city, sym, height]) => {
         if (!isEnsemble && !isLocal && !globalCities.includes(sym)) return;
         if (isLocal && favOnly && !favoriteCities.includes(sym)) return;
 
